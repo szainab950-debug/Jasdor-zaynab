@@ -56,6 +56,47 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin-top:22px}
 <div class="how">1️⃣ Pilih brand → 2️⃣ Pilih menu &amp; masuk keranjang → 3️⃣ Isi nama, store, waktu &amp; catatan → 4️⃣ Bayar via QRIS → 5️⃣ Konfirmasi lewat WhatsApp 💗</div>
 <footer>made with 💕 by Zaynab</footer>
 </div>
+
+<button id="ownerOpen" type="button" aria-label="Dashboard pemilik">🔒</button>
+<div id="ownerPanel" aria-modal="true" role="dialog">
+ <div class="ownerCard">
+  <button id="ownerClose" type="button" class="ownerClose">×</button>
+  <div id="ownerLogin">
+   <h2>🔐 Dashboard Pemilik</h2><p>Masukkan PIN untuk melihat rekap pembelian.</p>
+   <input id="ownerPin" type="password" inputmode="numeric" maxlength="6" placeholder="Masukkan PIN 6 digit">
+   <button id="ownerEnter" type="button">Buka Rekap</button><p id="ownerError"></p>
+  </div>
+  <div id="ownerData" hidden>
+   <h2>🎀 Rekap Order 7 Hari</h2><p id="ownerRange"></p>
+   <div class="ownerStats"><div><b id="weekOrders">0</b><small>Total order</small></div><div><b id="weekItems">0</b><small>Total item</small></div><div><b id="weekRevenue">Rp0</b><small>Total nilai</small></div></div>
+   <h3>Rekap harian</h3><div id="dailyReport"></div>
+   <h3>Order paling banyak</h3><div id="topReport"></div>
+   <h3>Riwayat pembelian customer</h3><div id="orderHistory"></div>
+   <button id="ownerExport" type="button">Unduh rekap (.csv)</button>
+   <button id="ownerClear" type="button" class="danger">Hapus seluruh data</button>
+   <button id="ownerLock" type="button">Kunci dashboard</button>
+   <p class="ownerHint">Data tersimpan di browser/perangkat ini dan otomatis dihapus setelah melewati 7 hari.</p>
+  </div>
+ </div>
+</div>
+<style>
+#ownerOpen{position:fixed;right:14px;top:calc(12px + env(safe-area-inset-top,0px));z-index:20;border:0;border-radius:99px;background:#e86a97;color:white;padding:10px 13px;font-size:17px;box-shadow:0 4px 14px #0002}
+#ownerPanel{display:none;position:fixed;inset:0;z-index:100;background:#28151dcc;padding:18px;overflow:auto;align-items:center;justify-content:center}
+#ownerPanel.show{display:flex}
+.ownerCard{position:relative;background:#fff5f8;color:#5a2a3a;width:min(560px,100%);max-height:92dvh;overflow:auto;border-radius:22px;padding:22px;box-shadow:0 12px 40px #0004;font-family:Nunito,system-ui,sans-serif}
+.ownerCard h2{margin:5px 0 8px;color:#d94f82}.ownerCard h3{margin:20px 0 8px;color:#d94f82;font-size:16px}
+.ownerCard input{width:100%;padding:13px;border:1px solid #efb5c9;border-radius:12px;font:700 16px inherit;margin:8px 0}
+.ownerCard button:not(.ownerClose){border:0;border-radius:12px;padding:11px 14px;background:#e86a97;color:white;font-weight:800;margin:6px 5px 6px 0}
+.ownerCard .ownerClose{position:absolute;right:12px;top:8px;border:0;background:none;font-size:28px;color:#9b5570}
+.ownerStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:15px 0}
+.ownerStats div{background:white;border:1px solid #f5d2df;border-radius:14px;padding:12px 7px;text-align:center}
+.ownerStats b{display:block;font-size:18px;color:#d94f82}.ownerStats small{font-size:11px}
+.ownerRow{background:white;border:1px solid #f5d2df;border-radius:12px;padding:10px;margin:7px 0;font-size:13px;overflow-wrap:anywhere}
+.ownerRow small{display:block;color:#986d7c;font-weight:600;margin-top:3px}
+.ownerHint{font-size:11px;color:#986d7c}.ownerCard .danger{background:#a63e54!important}
+#ownerError{color:#b42345;font-size:13px}
+</style>
+
 <div id="app"><div id="bar"><button id="back">‹ Kembali</button><b id="ttl"></b></div><iframe id="fr" title="Menu"></iframe></div>
 <script type="text/plain" id="p-kopi"><!DOCTYPE html>
 <html lang="id">
@@ -1364,7 +1405,9 @@ tabs();draw();summary();
    document.getElementById("ttl").textContent=NAMES[key];
    app.classList.add("on"); document.body.style.overflow="hidden";
    if(fr.dataset.k!==key){
-     const html=template.textContent.replace(/<\\\/script/gi,"<"+"/script");
+     let html=template.textContent.replace(/<\\\/script/gi,"<"+"/script");
+     const captureScript='<script>(function(){document.addEventListener("click",function(ev){var t=ev.target.closest&&ev.target.closest("#wa,a#wa,button#wa,[data-order-submit]");if(!t)return;try{parent.JASDOR_CAPTURE_ORDER(document,"'+key+'")}catch(e){}},true)})();<\/script>';
+     html=html.replace(/<\/body>/i,captureScript+"</body>");
      fr.srcdoc=html; fr.dataset.k=key;
    }
  }
@@ -1380,6 +1423,68 @@ tabs();draw();summary();
  });
  document.getElementById("wa").addEventListener("click",function(e){const a=e.target.closest("a[data-m]");if(!a)return;e.preventDefault();const t="Halo kak, aku mau jasdor "+a.dataset.m+" di jasdor by zaynab 🌸\n\nNama:\nStore/lokasi:\nWaktu pickup:\nPesanan:\nCatatan:";window.open("https://wa.me/"+WA+"?text="+encodeURIComponent(t),"_blank");});
  route();
+})();
+</script>
+
+<script>
+(function(){
+ const KEY="jasdor_owner_orders_v1",PIN="990990",LIMIT=7*24*60*60*1000;
+ const $=id=>document.getElementById(id);
+ const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){return[]}};
+ const save=a=>localStorage.setItem(KEY,JSON.stringify(a));
+ const clean=()=>{const min=Date.now()-LIMIT,a=load().filter(x=>x.ts>=min);save(a);return a};
+ const money=n=>"Rp"+Math.round(Number(n)||0).toLocaleString("id-ID");
+ const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ function record(d){
+   const a=clean();a.push({...d,ts:Date.now(),id:"JD"+Date.now().toString(36).toUpperCase()});save(a);
+ }
+ window.addEventListener("message",e=>{
+   if(e.data&&e.data.type==="JASDOR_ORDER_CAPTURE"){
+     const d=e.data.order||{};
+     if(!d.name||!d.items)return;
+     record(d);
+   }
+ });
+ const panel=$("ownerPanel");
+ $("ownerOpen").onclick=()=>{panel.classList.add("show");$("ownerLogin").hidden=false;$("ownerData").hidden=true;$("ownerPin").value="";$("ownerError").textContent="";};
+ $("ownerClose").onclick=()=>panel.classList.remove("show");
+ $("ownerEnter").onclick=()=>{if($("ownerPin").value===PIN){$("ownerLogin").hidden=true;$("ownerData").hidden=false;render()}else{$("ownerError").textContent="PIN salah. Coba lagi ya.";$("ownerPin").value=""}};
+ $("ownerPin").addEventListener("keydown",e=>{if(e.key==="Enter")$("ownerEnter").click()});
+ $("ownerLock").onclick=()=>{$("ownerData").hidden=true;$("ownerLogin").hidden=false;$("ownerPin").value="";};
+ function render(){
+  const a=clean(),now=new Date(),start=new Date(now.getTime()-LIMIT);
+  $("ownerRange").textContent=start.toLocaleDateString("id-ID")+" – "+now.toLocaleDateString("id-ID");
+  const items=a.reduce((n,o)=>n+(+o.qty||1),0),revenue=a.reduce((n,o)=>n+(+o.total||0),0);
+  $("weekOrders").textContent=a.length;$("weekItems").textContent=items;$("weekRevenue").textContent=money(revenue);
+  const days={};for(let i=6;i>=0;i--){let d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);days[d.toISOString().slice(0,10)]={count:0,total:0,items:0,label:d.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"short"})}}
+  a.forEach(o=>{const k=new Date(o.ts).toLocaleDateString("en-CA");if(days[k]){days[k].count++;days[k].total+=+o.total||0;days[k].items+=+o.qty||1}});
+  $("dailyReport").innerHTML=Object.values(days).map(d=>'<div class="ownerRow"><b>'+esc(d.label)+'</b><small>'+d.count+' order · '+d.items+' item · '+money(d.total)+'</small></div>').join("");
+  const freq={};a.forEach(o=>{(o.menu||"Pesanan").split(/\n| · |, /).forEach(n=>{n=n.trim();if(n)freq[n]=(freq[n]||0)+1})});
+  const top=Object.entries(freq).sort((x,y)=>y[1]-x[1]).slice(0,5);
+  const peak=Object.values(days).slice().sort((x,y)=>y.count-x.count)[0];
+  const peakHtml=peak&&peak.count?'<div class="ownerRow"><b>Hari teramai: '+esc(peak.label)+'</b><small>'+peak.count+' order · '+peak.items+' item · '+money(peak.total)+'</small></div>':'';
+  $("topReport").innerHTML=peakHtml+(top.length?top.map(([n,c],i)=>'<div class="ownerRow"><b>'+(i+1)+'. '+esc(n)+'</b><small>'+c+' kali tercatat</small></div>').join(""):'<div class="ownerRow">Belum ada data order.</div>');
+  $("orderHistory").innerHTML=a.slice().reverse().map(o=>'<div class="ownerRow"><b>'+esc(o.name)+' · '+money(o.total)+'</b><small>'+new Date(o.ts).toLocaleString("id-ID")+' · '+esc(o.brand||"")+' · '+esc(o.store||"")+' · Pickup '+esc(o.pickup||"-")+'</small><small>'+esc(o.items)+'</small></div>').join("")||'<div class="ownerRow">Belum ada pembelian tersimpan.</div>';
+ }
+ $("ownerExport").onclick=()=>{const a=clean(),rows=[["Waktu","Nama","Brand","Store","Pickup","Pesanan","Jumlah item","Total"],...a.map(o=>[new Date(o.ts).toLocaleString("id-ID"),o.name,o.brand,o.store,o.pickup,o.items,o.qty,o.total])];const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));const x=document.createElement("a");x.href=url;x.download="rekap-order-jasdor-7-hari.csv";x.click();URL.revokeObjectURL(url)};
+ $("ownerClear").onclick=()=>{if(confirm("Yakin hapus semua riwayat pembelian?")){save([]);render()}};
+ // Expose a narrow collector to the embedded brand pages.
+ window.JASDOR_CAPTURE_ORDER=function(doc,brand){
+  const pick=sel=>{const el=doc.querySelector(sel);return el?(el.value||el.innerText||"").trim():""};
+  const findText=ids=>{for(const id of ids){const el=doc.getElementById(id);if(el&&el.innerText.trim())return el.innerText.trim()}return""};
+  const items=findText(["lines","cart","items","orderItems","keranjang"]);
+  const totalText=findText(["total","tot","tt","pt","ptot","tot2","sum","bt"]);
+  const nums=(totalText.match(/[\d.]+/g)||[]).join("").replace(/\./g,"");
+  const total=Number(nums)||0;
+  const name=pick("#name")||pick("#nama")||pick("#nm");
+  const store=pick("#store")||pick("#st");
+  const pickup=pick("#pickup")||pick("#waktu")||pick("#tm");
+  const note=pick("#note")||pick("#catatan")||pick("#cat")||pick("#nt");
+  const qtyMatches=items.match(/(?:x|×)\\s*(\\d+)/gi)||[];
+  const qty=qtyMatches.reduce((n,x)=>n+(Number(x.match(/\\d+/)[0])||1),0)||1;
+  const menu=items.replace(/\\s+/g," ").slice(0,1800);
+  if(name&&items)parent.postMessage({type:"JASDOR_ORDER_CAPTURE",order:{name,store,pickup,brand,items:menu,menu:menu.replace(/\\s+/g," ").slice(0,500),qty,total,note}},"*");
+ };
 })();
 </script>
 </body></html>
