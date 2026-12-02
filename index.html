@@ -67,6 +67,10 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin-top:22px}
    <button id="ownerEnter" type="button">Buka Rekap</button><p id="ownerError"></p>
   </div>
   <div id="ownerData" hidden>
+   <h2>⚙️ Pengaturan Status Menu</h2>
+   <p>Atur menu yang boleh dipesan customer. Perubahan tersimpan di browser ini.</p>
+   <div id="menuStatusControls"></div>
+   <hr style="border:0;border-top:1px solid #efc4d3;margin:18px 0">
    <h2>🎀 Rekap Order 7 Hari</h2><p id="ownerRange"></p>
    <div class="ownerStats"><div><b id="weekOrders">0</b><small>Total order</small></div><div><b id="weekItems">0</b><small>Total item</small></div><div><b id="weekRevenue">Rp0</b><small>Total nilai</small></div></div>
    <h3>Rekap harian</h3><div id="dailyReport"></div>
@@ -88,6 +92,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin-top:22px}
 .ownerCard input{width:100%;padding:13px;border:1px solid #efb5c9;border-radius:12px;font:700 16px inherit;margin:8px 0}
 .ownerCard button:not(.ownerClose){border:0;border-radius:12px;padding:11px 14px;background:#e86a97;color:white;font-weight:800;margin:6px 5px 6px 0}
 .ownerCard .ownerClose{position:absolute;right:12px;top:8px;border:0;background:none;font-size:28px;color:#9b5570}
+.menuToggleRow{display:flex;align-items:center;justify-content:space-between;gap:10px}.menuToggleRow b{font-size:14px}.menuToggleRow button{min-width:145px;font-size:12px}
 .ownerStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:15px 0}
 .ownerStats div{background:white;border:1px solid #f5d2df;border-radius:14px;padding:12px 7px;text-align:center}
 .ownerStats b{display:block;font-size:18px;color:#d94f82}.ownerStats small{font-size:11px}
@@ -156,6 +161,8 @@ label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 .mainTabs{display:flex;gap:8px;overflow-x:auto;padding:10px 0 6px}
 .mainTab{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 14px;border-radius:999px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 .mainTab[aria-pressed="true"]{background:#f7c9d8;color:#71394b;border-color:#efa9c0}
+.mainTab:disabled{opacity:.58;cursor:not-allowed;background:#f1edf0;color:#8f858a;border-style:dashed}
+.mainTab .offTag{display:block;font-size:10px;line-height:1.1;margin-top:3px;color:#b05b78}
 .posterGallery{margin:8px 0 16px}
 .sectionTitle{font-size:18px;margin:8px 0 2px}
 .subTitle{font-size:12px;color:var(--muted);margin:0 0 10px}
@@ -197,7 +204,7 @@ label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 <body>
 <div class="wrap">
   <header><h1>Jasdor by Zaynab</h1><p>Jasa order Kopi Kenangan. Pilih menu, kirim pesanan ke WhatsApp.</p></header>
-  <aside class="notice" role="note"><strong>Informasi pembelian</strong><br>Minimal 2 item untuk kategori Minimal 2 (jika hanya 1 item, fee Rp2.000). Kategori Satuan bisa pesan 1 cup tanpa fee.</aside>
+  <aside class="notice" role="note"><strong>Informasi pembelian</strong><br>Status menu dapat berubah sewaktu-waktu. Silakan pilih kategori yang sedang tersedia.</aside>
   <nav class="mainTabs" id="mainTabs" aria-label="Jenis pembelian"></nav>
   <div class="top"><input id="q" type="search" placeholder="Cari menu…" aria-label="Cari menu"><nav class="chips" id="chips" aria-label="Kategori menu"></nav></div>
   
@@ -273,7 +280,7 @@ PHOTOS['Milo Dinosaur'] = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w
 var PROMO = {"Bluebericano":19000,"Strawbericano":19000,"Cookies n' Cream Cheesecake":20000,"Strawberry Cheesycake":20000,"Cheese Cream Long Bread":15000,"Vanilla Cream Long Bread":14000,"Choco Cream Long Bread":15000};
 var NEWM = ["Bluebericano","Strawberricano","Creamy Cheesecake Latte","Strawberry Cheesecake Frappe","Blueberry Cheesecake Frappe","Cookies n' Cream Cheesecake","Strawberry Cheesycake","Cheese Cream Long Bread","Vanilla Cream Long Bread","Choco Cream Long Bread"];
 var LBL = {R:"Reguler", L:"Large", "":""};
-var items = [], vmap = {}, cart = {}, notes = {}, bundleDetails = {}, bundleSeq = 0, active = "Semua", mainActive = "Minimal 2";
+var items = [], vmap = {}, cart = {}, notes = {}, bundleDetails = {}, bundleSeq = 0, active = "Semua", mainActive = "Satuan Tanpa Fee";
 Object.keys(MENU).forEach(function(c){
   MENU[c].forEach(function(s){
     var p = s.split("|"), v = [];
@@ -331,15 +338,28 @@ PHOTOS['English Breakfast Tea'] = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ
 var $ = function(id){return document.getElementById(id)};
 var rp = function(n){return "Rp" + n.toLocaleString("id-ID")};
 
+function kopkenStatus(){
+  try{return Object.assign({kopi_min2:false,kopi_satuan:true,kopi_bundle:false},JSON.parse(localStorage.getItem("jasdor_menu_status_v1")||"{}"))}catch(e){return {kopi_min2:false,kopi_satuan:true,kopi_bundle:false}}
+}
 function renderMainTabs(){
   var nav = $("mainTabs"); nav.innerHTML = "";
+  var cfg=kopkenStatus(), states={"Minimal 2":cfg.kopi_min2!==false,"Satuan Tanpa Fee":cfg.kopi_satuan!==false,"Bundling":cfg.kopi_bundle!==false};
   ["Minimal 2","Satuan Tanpa Fee","Bundling"].forEach(function(c){
-    var b=document.createElement("button"); b.className="mainTab"; b.textContent=(c === "Satuan Tanpa Fee" ? "Satuan" : c);
+    var b=document.createElement("button"); b.className="mainTab";
+    b.textContent=(c === "Satuan Tanpa Fee" ? "Satuan" : c);
     b.setAttribute("aria-pressed",c===mainActive);
-    b.onclick=function(){mainActive=c; renderMainTabs(); renderChips(); renderList();};
+    if(!states[c]){
+      b.disabled=true;
+      var tag=document.createElement("small"); tag.className="offTag"; tag.textContent="OFF sementara"; b.appendChild(tag);
+      b.title="Sementara tidak menerima pesanan";
+    } else {
+      b.onclick=function(){mainActive=c; renderMainTabs(); renderChips(); renderList();};
+    }
     nav.appendChild(b);
   });
+  if(!states[mainActive]){mainActive=states["Satuan Tanpa Fee"]?"Satuan Tanpa Fee":(states["Minimal 2"]?"Minimal 2":"Bundling");}
 }
+
 function renderChips(){
   $("chips").style.display = mainActive === "Minimal 2" ? "flex" : "none";
   
@@ -1455,6 +1475,12 @@ tabs();draw();summary();
    app.classList.add("on"); document.body.style.overflow="hidden";
    if(fr.dataset.k!==key){
      let html=template.textContent.replace(/<\\\/script/gi,"<"+"/script");
+     let menuCfg={};try{menuCfg=JSON.parse(localStorage.getItem("jasdor_menu_status_v1")||"{}")}catch(e){}
+     if(menuCfg[key]===false){
+       const label=NAMES[key]||key;
+       const off='<style>#jasdor-off-cover{position:fixed;inset:0;z-index:2147483000;background:rgba(255,240,245,.97);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font:800 18px Nunito,system-ui,sans-serif;color:#8b3d5a}#jasdor-off-cover div{max-width:340px;background:#fff;border:2px solid #f4b7cc;border-radius:22px;padding:28px;box-shadow:0 8px 28px #e86a9733}#jasdor-off-cover small{display:block;font-size:13px;margin-top:8px;color:#a06b7d}</style><div id="jasdor-off-cover"><div>🌸 '+label+' sedang OFF sementara<small>Maaf ya, untuk saat ini pesanan belum dapat diterima.</small></div></div>';
+       html=html.replace(/<body([^>]*)>/i,'<body$1>'+off);
+     }
      const captureScript='<script>(function(){document.addEventListener("click",function(ev){var t=ev.target.closest&&ev.target.closest("#wa,a#wa,button#wa,[data-order-submit]");if(!t)return;try{parent.JASDOR_CAPTURE_ORDER(document,"'+key+'")}catch(e){}},true)})();<\/script>';
      html=html.replace(/<\/body>/i,captureScript+"</body>");
      fr.srcdoc=html; fr.dataset.k=key;
@@ -1497,9 +1523,28 @@ tabs();draw();summary();
  const panel=$("ownerPanel");
  $("ownerOpen").onclick=()=>{panel.classList.add("show");$("ownerLogin").hidden=false;$("ownerData").hidden=true;$("ownerPin").value="";$("ownerError").textContent="";};
  $("ownerClose").onclick=()=>panel.classList.remove("show");
- $("ownerEnter").onclick=()=>{if($("ownerPin").value===PIN){$("ownerLogin").hidden=true;$("ownerData").hidden=false;render()}else{$("ownerError").textContent="PIN salah. Coba lagi ya.";$("ownerPin").value=""}};
+ $("ownerEnter").onclick=()=>{if($("ownerPin").value===PIN){$("ownerLogin").hidden=true;$("ownerData").hidden=false;renderMenuControls();render()}else{$("ownerError").textContent="PIN salah. Coba lagi ya.";$("ownerPin").value=""}};
  $("ownerPin").addEventListener("keydown",e=>{if(e.key==="Enter")$("ownerEnter").click()});
  $("ownerLock").onclick=()=>{$("ownerData").hidden=true;$("ownerLogin").hidden=false;$("ownerPin").value="";};
+ const STATUS_KEY="jasdor_menu_status_v1";
+ const MENU_GROUPS=[
+  {title:"Kopi Kenangan",items:[["kopi_min2","Minimal 2"],["kopi_satuan","Satuan"],["kopi_bundle","Bundling"]]},
+  {title:"Brand lainnya",items:[["fore","Fore Coffee"],["chagee","Chagee"],["starbucks","Starbucks"],["tomoro","Tomoro Coffee"],["janji","Janji Jiwa"],["chatime","Chatime"],["mixue","Mixue"]]}
+ ];
+ function readStatus(){try{return Object.assign({kopi_min2:false,kopi_satuan:true,kopi_bundle:false},JSON.parse(localStorage.getItem(STATUS_KEY)||"{}"))}catch(e){return {kopi_min2:false,kopi_satuan:true,kopi_bundle:false}}}
+ function writeStatus(v){localStorage.setItem(STATUS_KEY,JSON.stringify(v))}
+ function renderMenuControls(){
+  const cfg=readStatus(),host=$("menuStatusControls");
+  host.innerHTML=MENU_GROUPS.map(g=>'<h3>'+esc(g.title)+'</h3>'+g.items.map(([key,label])=>{
+   const on=cfg[key]!==false;
+   return '<div class="ownerRow menuToggleRow"><b>'+esc(label)+'</b><button type="button" data-menu-key="'+key+'" aria-pressed="'+on+'" style="background:'+(on?'#25a55f':'#999')+'">'+(on?'ON · Bisa order':'OFF · Tidak bisa order')+'</button></div>';
+  }).join('')).join('');
+ }
+ $("menuStatusControls").addEventListener("click",function(e){
+  const btn=e.target.closest("button[data-menu-key]");if(!btn)return;
+  const cfg=readStatus(),key=btn.dataset.menuKey;cfg[key]=cfg[key]===false?true:false;writeStatus(cfg);renderMenuControls();
+  const activeKey=location.hash.replace(/^#/,"");if(NAMES[activeKey]){fr.dataset.k="";showMenu(activeKey)}
+ });
  function render(){
   const a=clean(),now=new Date(),start=new Date(now.getTime()-LIMIT);
   $("ownerRange").textContent=start.toLocaleDateString("id-ID")+" – "+now.toLocaleDateString("id-ID");
